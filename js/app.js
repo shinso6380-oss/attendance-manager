@@ -3072,8 +3072,15 @@ function renderFees() {
       renderFees();
     });
 
+    // 결제 수단을 고르면 납부한 것으로 보고 "납부 확인"도 같이 체크한다. (수단을 비워도 체크는 자동으로 풀지 않는다.)
     card.querySelector('.additional-method')?.addEventListener('change', async (e) => {
-      getFeeRecord(cid).additionalPaymentMethod = e.target.value;
+      const rec = getFeeRecord(cid);
+      rec.additionalPaymentMethod = e.target.value;
+      if (e.target.value) {
+        rec.additionalPaid = true;
+        const paidCheck = card.querySelector('.additional-paid');
+        if (paidCheck) paidCheck.checked = true;
+      }
       await persistFeeRecord(cid);
     });
 
