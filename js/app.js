@@ -902,6 +902,7 @@ function bindEvents() {
   });
 
   document.getElementById('btnNewChild').addEventListener('click', () => openChildModal());
+  document.getElementById('btnExportChildrenExcel').addEventListener('click', exportChildrenExcel);
   document.getElementById('teacherSelect').addEventListener('change', (e) => {
     populateSubjectSelect(e.target.value);
   });
@@ -1696,6 +1697,30 @@ function renderChildCard(c) {
       </div>
     </div>
   </div>`;
+}
+
+// 등록된 대상자 전체(종결자 포함)를 담당 선생님별 → 이름순으로 엑셀에 내려받는다. 관리자는 전체, 선생님은 본인 담당만.
+function exportChildrenExcel() {
+  const children = getVisibleChildren()
+    .slice()
+    .sort((a, b) => a.teacher.localeCompare(b.teacher, 'ko') || a.name.localeCompare(b.name, 'ko'));
+  if (!children.length) {
+    alert('등록된 대상자가 없습니다.');
+    return;
+  }
+
+  const aoa = [['이름', '담당 선생님', '과목', '결제 구분', '수업 요일·시간', '상태']];
+  children.forEach((c) => {
+    const payment = c.paymentTypes?.length ? c.paymentTypes.map((t) => PAYMENT_TYPES[t] || t).join(' + ') : PAYMENT_TYPES.none;
+    const status = c.terminatedAt ? (isChildActiveToday(c) ? `종결 예정 (${c.terminatedAt})` : `종결 (${c.terminatedAt})`) : '수강 중';
+    aoa.push([c.name, c.teacher, SUBJECTS[c.subject]?.label || '', payment, getDayTimeLabel(c), status]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [{ wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 22 }, { wch: 34 }, { wch: 18 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '대상자 명단');
+  XLSX.writeFile(wb, `대상자 명단 (${dateKey()}).xlsx`);
 }
 
 function renderChildren() {
