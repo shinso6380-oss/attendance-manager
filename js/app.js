@@ -1015,6 +1015,7 @@ function bindEvents() {
 
   document.getElementById('closeHistoryModal').addEventListener('click', closeChildHistoryModal);
   document.getElementById('closeHistoryModalFooter').addEventListener('click', closeChildHistoryModal);
+  document.getElementById('btnExportHistoryExcel').addEventListener('click', exportChildHistoryExcel);
   document.getElementById('historyPrevYear').addEventListener('click', () => {
     historyYear--;
     renderChildHistory();
@@ -1091,6 +1092,53 @@ function renderChildHistory() {
         </tfoot>
       </table>
     </div>`;
+}
+
+// 지금 보고 있는 연도의 개별 납부 내역(납부 확인된 금액만)을 엑셀로 저장한다. 금액은 숫자 + 통화 서식으로 넣는다.
+function exportChildHistoryExcel() {
+  const child = data.children.find((c) => c.id === historyChildId);
+  if (!child) return;
+
+  const title = `${child.name} ${historyYear}년 납부 내역`;
+  const aoa = [[title, '', '', ''], ['월', '추가금', '본인부담금', '합계']];
+  let totalAdditional = 0;
+  let totalCopay = 0;
+  for (let m = 1; m <= 12; m++) {
+    const { additional, copay } = getMonthlyFeeAmounts(child.id, historyYear, m);
+    totalAdditional += additional;
+    totalCopay += copay;
+    aoa.push([`${m}월`, additional, copay, additional + copay]);
+  }
+  aoa.push(['합계', totalAdditional, totalCopay, totalAdditional + totalCopay]);
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 3 } }];
+  ws['!cols'] = [{ wch: 10 }, { wch: 16 }, { wch: 16 }, { wch: 16 }];
+
+  const CURRENCY_FMT = '#,##0"원"';
+  const thinBorder = { style: 'thin', color: { rgb: '000000' } };
+  const border = { top: thinBorder, bottom: thinBorder, left: thinBorder, right: thinBorder };
+  const lastRow = aoa.length - 1;
+  for (let r = 0; r <= lastRow; r++) {
+    for (let c = 0; c < 4; c++) {
+      const addr = XLSX.utils.encode_cell({ r, c });
+      if (!ws[addr]) ws[addr] = { t: 's', v: '' };
+      const isTitle = r === 0;
+      const isHeader = r === 1;
+      const isTotal = r === lastRow;
+      if (r >= 2 && c >= 1) ws[addr].z = CURRENCY_FMT;
+      ws[addr].s = {
+        border,
+        alignment: { horizontal: c === 0 || isTitle || isHeader ? 'center' : 'right', vertical: 'center' },
+        font: { bold: isTitle || isHeader || isTotal, sz: isTitle ? 13 : 11 },
+        fill: isHeader || isTotal ? { fgColor: { rgb: 'F1F5F9' } } : undefined,
+      };
+    }
+  }
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, `${historyYear}년`);
+  XLSX.writeFile(wb, `${title}.xlsx`);
 }
 
 function setPrintPageSize(orientation) {
